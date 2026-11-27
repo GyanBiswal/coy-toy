@@ -3,17 +3,27 @@
 import { useState } from "react";
 import TabBar from "@/components/TabBar";
 import SwipeCard from "@/components/SwipeCard";
+import EmptyState from "@/components/EmptyState";
+import MatchOverlay from "@/components/MatchOverlay";
 import { mockProfiles } from "@/data/mockProfiles";
+
+// TEMPORARY: pretends the server said "it's a match" for these profiles so we
+// can see the overlay. Phase 6/7 replaces this with the real POST /api/swipe response.
+const TEMP_MATCH_IDS = [1, 3];
 
 export default function Page() {
   const [activeTab, setActiveTab] = useState("discover");
   const [index, setIndex] = useState(0);
+  const [match, setMatch] = useState(null);
 
   const currentProfile = mockProfiles[index];
 
   function handleSwipe(direction, profile) {
-    // Temporary: later this will call POST /api/swipe
     console.log(`${direction === "right" ? "liked" : "passed"}: ${profile.name}`);
+
+    if (direction === "right" && TEMP_MATCH_IDS.includes(profile.id)) {
+      setMatch(profile);
+    }
     setIndex((i) => i + 1);
   }
 
@@ -34,13 +44,15 @@ export default function Page() {
                 onSwipe={handleSwipe}
               />
             ) : (
-              <p className="font-bold">No more profiles (temporary message)</p>
+              <EmptyState />
             )}
           </div>
         )}
       </main>
 
       <TabBar activeTab={activeTab} onChange={setActiveTab} />
+
+      {match && <MatchOverlay profile={match} onClose={() => setMatch(null)} />}
     </div>
   );
 }
