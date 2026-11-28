@@ -32,3 +32,44 @@ export function getFeed() {
 
     return rows.map(toPublicProfile);
 }
+
+// Records a swipe and tells the caller whether it created a match.
+// Returns { status: "not_found" | "already_swiped" | "ok", matched?, profile? }
+export function recordSwipe(profileId, action) {
+    const db = getDb();
+
+    // Everything inside runs as one atomic unit: either all of it
+    // happens or none of it does.
+    const run = db.transaction(() => {
+        const profile = db
+            .prepare(
+                "SELECT id, name, age, photo, bio, city, interests FROM profiles WHERE id = ?"
+            )
+            .get(profileId);
+        if (!profile) return { status: "not_found" };
+
+        const alreadySwiped = db
+            .prepare("SELECT 1 FROM swipes WHERE profile_id = ?")
+            .get(profileId);
+        if (alreadySwiped) return { status: "already_swiped" };
+
+        db.prepare("INSERT INTO swipes (profile_id, action) VALUES (?, ?)").run(
+            profileId,
+            action
+        );
+
+        // A match needs BOTH sides: we just liked them, and they had liked us.
+        let matched = false;
+        if (action === "like") {
+            matched = Boolean(
+                db
+                    .prepare("SELECT 1 FROM likes_received WHERE profile_id = ?")
+                    .get(profileId)
+            );
+        }
+
+        return { status: "ok", matched, profile: toPublicProfile(profile) };
+    });
+
+    return run();
+}
