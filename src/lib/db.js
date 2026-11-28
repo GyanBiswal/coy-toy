@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
+import { seedProfiles, LIKED_YOU_IDS } from "../data/seedProfiles.js";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "coy.db");
@@ -31,12 +32,41 @@ const SCHEMA = `
   );
 `;
 
+// Fills the database with demo data, but only if it's empty.
+function seedIfEmpty(db) {
+    const { count } = db.prepare("SELECT COUNT(*) AS count FROM profiles").get();
+    if (count > 0) return;
+
+    const insertProfile = db.prepare(`
+    INSERT INTO profiles (id, name, age, photo, bio, city, interests)
+    VALUES (@id, @name, @age, @photo, @bio, @city, @interests)
+  `);
+    const insertLike = db.prepare(
+        "INSERT INTO likes_received (profile_id) VALUES (?)"
+    );
+
+    // A transaction makes the whole seed all-or-nothing and much faster.
+    const seed = db.transaction(() => {
+        for (const profile of seedProfiles) {
+            insertProfile.run({
+                ...profile,
+                interests: JSON.stringify(profile.interests),
+            });
+        }
+        for (const id of LIKED_YOU_IDS) {
+            insertLike.run(id);
+        }
+    });
+    seed();
+}
+
 function createDb() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     const db = new Database(DB_PATH);
     db.pragma("journal_mode = WAL");
     db.pragma("foreign_keys = ON");
     db.exec(SCHEMA);
+    seedIfEmpty(db);
     return db;
 }
 
