@@ -73,3 +73,22 @@ export function recordSwipe(profileId, action) {
 
     return run();
 }
+
+// Mutual matches: profiles the user liked AND who had already liked the user.
+// The JOIN against likes_received is what makes a match mutual, and only
+// the matched profiles' public fields come out. The list of everyone who
+// liked the user is never returned.
+export function getMatches() {
+    const rows = getDb()
+        .prepare(
+            `SELECT p.id, p.name, p.age, p.photo, p.bio, p.city, p.interests
+       FROM swipes s
+       JOIN profiles p ON p.id = s.profile_id
+       JOIN likes_received l ON l.profile_id = s.profile_id
+       WHERE s.action = 'like'
+       ORDER BY s.created_at DESC, p.id DESC`
+        )
+        .all();
+
+    return rows.map(toPublicProfile);
+}
